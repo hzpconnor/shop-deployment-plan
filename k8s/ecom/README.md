@@ -13,6 +13,7 @@
 | `db/postgres-{a,b,c,d}.yaml` | PostgreSQL A/B/C/D |
 | `platform/*.yaml` | 13 个平台组件 |
 | `bootstrap-secrets.sh` | 在 ECS 上创建命名空间、生成并创建 Secret |
+| `site/` | 模拟商城主页（`index.html`、商品图片）和上传脚本 |
 
 ## 组件与镜像
 
@@ -96,11 +97,41 @@ curl --aws-sigv4 "aws:amz:us-east-1:s3" --user "$AK:$SK" -X PUT -H 'Content-Type
 
 ### Cloudflare 入口
 
-| 主机名 | 目标 |
-| --- | --- |
-| shop.example.com | `http://nginx.ecom-platform.svc.cluster.local:80` |
-| api.example.com | `http://spring-cloud-gateway.ecom-platform.svc.cluster.local:8080` |
-| auth.example.com | `http://keycloak.ecom-platform.svc.cluster.local:8080` |
+Cloudflare 控制台 → Zero Trust → 网络（Networks）→ 隧道（Tunnels）→ 选中集群用的 Tunnel（ID `f9650047-…`）→ 公共主机名（Public Hostname）→ 添加公共主机名：
+
+| 子域 | 域 | 类型 | URL |
+| --- | --- | --- | --- |
+| shop | 你的域名 | HTTP | `nginx.ecom-platform.svc.cluster.local:80` |
+| auth | 你的域名 | HTTP | `keycloak.ecom-platform.svc.cluster.local:8080` |
+| api | 你的域名 | HTTP | `spring-cloud-gateway.ecom-platform.svc.cluster.local:8080` |
+
+- 路径留空；不需要勾选“无 TLS 验证”（源站是 HTTP）。
+- 保存后 Cloudflare 自动创建 DNS 记录；cloudflared Pod 在集群内解析这些 Service 名称。
+- 验证：`curl -s https://shop.你的域名/ | head`；`curl -s https://auth.你的域名/realms/master/.well-known/openid-configuration` 的 issuer 应为 `https://auth.你的域名/realms/master`。
+- 宿主机上承载 ssh.acrosswall.com 的 Tunnel 是另一个，不受影响。
+
+## 模拟商城主页
+
+`site/index.html` 是一个无后端的单页应用：首页、商品详情（`/products/1`）、购物车（`/cart`），商品图片在 `site/img/`。它用来验证 nginx 的静态文件代理、SPA fallback 和 `/media/` 图片路径。
+
+```bash
+scp -r k8s/ecom/site ecs-user:~/k8s/ecom/
+ssh ecs-user 'bash ~/k8s/ecom/site/upload.sh'
+```
+
+上传后：`/` 返回主页，`/products/1` 等路径回退到主页（客户端路由），`/media/p1.svg` 返回图片并带一年 immutable 缓存头。
+
+## Keycloak 生产模式
+
+Keycloak 以 `start`（生产模式）运行。TLS 在 Cloudflare 边缘终止，集群内仍是 HTTP：
+
+- `KC_HTTP_ENABLED=true`：集群内监听 HTTP。
+- `KC_PROXY_HEADERS=xforwarded`：信任 cloudflared 发来的 `X-Forwarded-Proto`、`X-Forwarded-Host`，据此生成 `https://` 的公网 URL。
+- `KC_HOSTNAME_STRICT=false`：公网主机名确定前不固定 hostname，按请求头动态解析。
+
+公网主机名确定后建议固定：在 `platform/keycloak.yaml` 里加上 `KC_HOSTNAME=https://auth.你的域名`、把 `KC_HOSTNAME_STRICT` 改为 `"true"`，并给两个探针的 `httpGet` 加上 `httpHeaders: [{name: Host, value: auth.你的域名}]`，然后重新 apply。固定后 Keycloak 只接受该主机名。
+
+引导管理员是临时账号（`admin`，密码在 `~/ecom-secrets/keycloak-admin-password`）：登录 `https://auth.你的域名/admin/` 后创建正式管理员，再删除临时账号。
 
 ## 访问
 
@@ -147,6 +178,6 @@ curl -X POST http://localhost:4318/v1/logs -H 'Content-Type: application/json' \
 
 ## 功能验证阶段的简化
 
-- Redis、Elasticsearch、SeaweedFS 管理接口、Keycloak（`start-dev`）均未启用认证，仅限集群内访问。
+- Redis、Elasticsearch、SeaweedFS 管理接口均未启用认证，仅限集群内访问。
 - 保留期：Prometheus 3 天、Loki 24 小时、Tempo 24 小时。
 - 无高可用、无备份；WSL 或 Windows 重启会让全部 Pod 重启。

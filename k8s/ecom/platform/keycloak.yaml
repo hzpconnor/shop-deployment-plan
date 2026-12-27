@@ -1,4 +1,4 @@
-# Keycloak：身份认证与授权；数据持久化在 PostgreSQL D（功能验证，start-dev 模式）
+# Keycloak：身份认证与授权；数据持久化在 PostgreSQL D（生产模式 start，经 Cloudflare Tunnel 暴露）
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,7 +26,7 @@ spec:
           image: quay.io/keycloak/keycloak:26.6.0
           imagePullPolicy: IfNotPresent
           args:
-            - start-dev
+            - start
           env:
             - name: KC_DB
               value: "postgres"
@@ -48,6 +48,11 @@ spec:
                   key: admin-password
             - name: KC_HTTP_ENABLED
               value: "true"
+            # 公网主机名确定前不固定 hostname：按请求头（含 X-Forwarded-*）动态解析
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
+            - name: KC_PROXY_HEADERS
+              value: "xforwarded"
             - name: JAVA_OPTS_KC_HEAP
               value: "-Xms256m -Xmx512m"
           ports:
