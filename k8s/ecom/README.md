@@ -103,7 +103,7 @@ Cloudflare 控制台 → Zero Trust → 网络（Networks）→ 隧道（Tunnels
 | --- | --- | --- | --- |
 | shop | xinxi.space | HTTP | `nginx.ecom-platform.svc.cluster.local:80` |
 | auth | xinxi.space | HTTP | `keycloak.ecom-platform.svc.cluster.local:8080` |
-| api | xinxi.space（尚未添加） | HTTP | `spring-cloud-gateway.ecom-platform.svc.cluster.local:8080` |
+| api | xinxi.space | HTTP | `spring-cloud-gateway.ecom-platform.svc.cluster.local:8080` |
 
 - 路径留空；不需要勾选“无 TLS 验证”（源站是 HTTP）。
 - 保存后 Cloudflare 自动创建 DNS 记录；cloudflared Pod 在集群内解析这些 Service 名称。
