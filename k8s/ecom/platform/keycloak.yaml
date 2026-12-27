@@ -48,9 +48,11 @@ spec:
                   key: admin-password
             - name: KC_HTTP_ENABLED
               value: "true"
-            # 公网主机名确定前不固定 hostname：按请求头（含 X-Forwarded-*）动态解析
+            # 公网主机名固定为 auth.xinxi.space；集群内访问需带对应的 Host 头（探针已带）
+            - name: KC_HOSTNAME
+              value: "https://auth.xinxi.space"
             - name: KC_HOSTNAME_STRICT
-              value: "false"
+              value: "true"
             - name: KC_PROXY_HEADERS
               value: "xforwarded"
             - name: JAVA_OPTS_KC_HEAP
@@ -69,6 +71,9 @@ spec:
             httpGet:
               path: /realms/master
               port: http
+              httpHeaders:
+                - name: Host
+                  value: auth.xinxi.space
             initialDelaySeconds: 30
             periodSeconds: 10
             failureThreshold: 12
@@ -76,6 +81,9 @@ spec:
             httpGet:
               path: /realms/master
               port: http
+              httpHeaders:
+                - name: Host
+                  value: auth.xinxi.space
             initialDelaySeconds: 90
             periodSeconds: 20
             failureThreshold: 6

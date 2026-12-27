@@ -101,13 +101,13 @@ Cloudflare 控制台 → Zero Trust → 网络（Networks）→ 隧道（Tunnels
 
 | 子域 | 域 | 类型 | URL |
 | --- | --- | --- | --- |
-| shop | 你的域名 | HTTP | `nginx.ecom-platform.svc.cluster.local:80` |
-| auth | 你的域名 | HTTP | `keycloak.ecom-platform.svc.cluster.local:8080` |
-| api | 你的域名 | HTTP | `spring-cloud-gateway.ecom-platform.svc.cluster.local:8080` |
+| shop | xinxi.space | HTTP | `nginx.ecom-platform.svc.cluster.local:80` |
+| auth | xinxi.space | HTTP | `keycloak.ecom-platform.svc.cluster.local:8080` |
+| api | xinxi.space（尚未添加） | HTTP | `spring-cloud-gateway.ecom-platform.svc.cluster.local:8080` |
 
 - 路径留空；不需要勾选“无 TLS 验证”（源站是 HTTP）。
 - 保存后 Cloudflare 自动创建 DNS 记录；cloudflared Pod 在集群内解析这些 Service 名称。
-- 验证：`curl -s https://shop.你的域名/ | head`；`curl -s https://auth.你的域名/realms/master/.well-known/openid-configuration` 的 issuer 应为 `https://auth.你的域名/realms/master`。
+- 验证：`curl -s https://shop.xinxi.space/ | head`；`curl -s https://auth.xinxi.space/realms/master/.well-known/openid-configuration` 的 issuer 应为 `https://auth.xinxi.space/realms/master`。
 - 宿主机上承载 ssh.acrosswall.com 的 Tunnel 是另一个，不受影响。
 
 ## 模拟商城主页
@@ -127,11 +127,12 @@ Keycloak 以 `start`（生产模式）运行。TLS 在 Cloudflare 边缘终止�
 
 - `KC_HTTP_ENABLED=true`：集群内监听 HTTP。
 - `KC_PROXY_HEADERS=xforwarded`：信任 cloudflared 发来的 `X-Forwarded-Proto`、`X-Forwarded-Host`，据此生成 `https://` 的公网 URL。
-- `KC_HOSTNAME_STRICT=false`：公网主机名确定前不固定 hostname，按请求头动态解析。
+- `KC_HOSTNAME=https://auth.xinxi.space`、`KC_HOSTNAME_STRICT=true`：公网主机名固定为 `auth.xinxi.space`。Keycloak 生成的链接、issuer 和回调地址校验都只用这个主机名；用其它主机名访问不会被直接拒绝，但登录流程会跳到 `auth.xinxi.space`。
+- 两个探针的 `httpGet` 带 `Host: auth.xinxi.space` 头。
 
-公网主机名确定后建议固定：在 `platform/keycloak.yaml` 里加上 `KC_HOSTNAME=https://auth.你的域名`、把 `KC_HOSTNAME_STRICT` 改为 `"true"`，并给两个探针的 `httpGet` 加上 `httpHeaders: [{name: Host, value: auth.你的域名}]`，然后重新 apply。固定后 Keycloak 只接受该主机名。
+更换主机名时改 `platform/keycloak.yaml` 里的 `KC_HOSTNAME` 和两个探针的 Host 头，然后重新 apply。
 
-引导管理员是临时账号（`admin`，密码在 `~/ecom-secrets/keycloak-admin-password`）：登录 `https://auth.你的域名/admin/` 后创建正式管理员，再删除临时账号。
+引导管理员是临时账号（`admin`，密码在 `~/ecom-secrets/keycloak-admin-password`）：登录 `https://auth.xinxi.space/admin/` 后创建正式管理员，再删除临时账号。
 
 ## 访问
 
@@ -157,8 +158,8 @@ kubectl -n ecom-platform exec deploy/redis -- redis-cli ping
 kubectl -n ecom-platform exec deploy/kafka -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
 # Elasticsearch：集群健康
 kubectl -n ecom-platform exec deploy/nginx -- wget -qO- http://elasticsearch.ecom-platform.svc.cluster.local:9200/_cluster/health
-# Keycloak：master realm
-kubectl -n ecom-platform exec deploy/nginx -- wget -qO- http://keycloak.ecom-platform.svc.cluster.local:8080/realms/master
+# Keycloak：master realm（带公网 Host 头）
+kubectl -n ecom-platform exec deploy/nginx -- wget -qO- --header='Host: auth.xinxi.space' http://keycloak.ecom-platform.svc.cluster.local:8080/realms/master
 # nginx：站点根路径、SPA fallback、图片 404
 kubectl -n ecom-platform exec deploy/nginx -- wget -qO- http://nginx.ecom-platform.svc.cluster.local/
 kubectl -n ecom-platform exec deploy/nginx -- sh -c 'wget -S -O /dev/null http://nginx.ecom-platform.svc.cluster.local/products/123 2>&1 | head -n 3'
