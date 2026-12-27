@@ -1,0 +1,17 @@
+# acrosswall 功能验证环境（功能验证，无 RPS 目标）
+# 13 个平台应用与中间件 Pod -> ecom-platform；4 个 PostgreSQL Pod -> ecom-db
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecom-platform
+  labels:
+    app.kubernetes.io/part-of: ecom
+    ecom.platform/stage: functional-verification
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecom-db
+  labels:
+    app.kubernetes.io/part-of: ecom
+    ecom.platform/stage: functional-verification
