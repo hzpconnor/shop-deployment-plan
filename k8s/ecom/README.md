@@ -4,6 +4,22 @@
 
 **仅用于功能验证，不设 RPS 目标。** 资源规格、节点资源和与规划基线的差异见《物理服务器配置规划》第 5 节。
 
+## 现状（2026-12-29 复检）
+
+| 项目 | 现状 |
+| --- | --- |
+| 拓扑 | 控制平面在阿里云 ECS（节点 `izwz9a0zvcp4lgmkh4fk07z`，内网 172.28.230.166）；工作节点 `connor` 在 acrosswall WSL2，节点 IP 10.10.0.2，通过 WireGuard `wg0` 与 ECS 互通。节点上没有 kubeconfig，`kubectl` 需在 ECS 上执行 |
+| 宿主机 | Windows 11 Home（CONNOR，HASEE PB50_70RF），i7-9750H 6 核 12 线程，63.8 GB 内存；WSL2 `memory=60GB`，发行版 `Ubuntu-26.04`，虚拟盘 `D:\WSL\Ubuntu-26.04\ext4.vhdx`（位于 D: SATA SSD，宿主机侧占用 9.73 GB） |
+| 节点 | 12 核、可分配内存 58.76 GiB、swap 15 GiB（未使用）、根分区 216 G（已用 30 G、可用 176 G） |
+| Pod | 节点 23 个：ecom 17（`ecom-platform` 13 + `ecom-db` 4）、CoreDNS 2、kube-proxy 1、`default` 命名空间 3（`acrosswall-site`、`cwl-mirror`、`hello-nginx`，NodePort 30082 / 30081 / 30080，不在本目录清单内） |
+| 资源 | 全节点 CPU requests 7.03 核（58.6%）/ limits 17.80 核（148%）；内存 requests 7.81 GiB（13.3%）/ limits 13.52 GiB（23.0%） |
+| 存储 | 12 个 hostPath PV 全部 Bound；SeaweedFS 21 个预分配卷文件约 21 GiB（未写入），guest 内计入已用 |
+| 监控 | 未安装 metrics-server / node-exporter，`kubectl top` 不可用；Prometheus 只抓 `prometheus`、`otel-collector`、`coredns` 三个 target |
+| cloudflared | 4 条连接中 3 条注册成功，connIndex=2 持续 QUIC 拨号失败；公网入口仍可访问 |
+| 重启 | 2026-12-29 08:16–08:42 WSL 启动 3 次，08:42 之后全部 Pod 重启；`kubelet.service` 未声明 `After=containerd.service`，每次启动先失败一次 |
+
+完整数据与待处理项见《物理服务器配置规划》第 3、5.3、5.4 节。
+
 ## 目录
 
 | 路径 | 内容 |
@@ -181,4 +197,5 @@ curl -X POST http://localhost:4318/v1/logs -H 'Content-Type: application/json' \
 
 - Redis、Elasticsearch、SeaweedFS 管理接口均未启用认证，仅限集群内访问。
 - 保留期：Prometheus 3 天、Loki 24 小时、Tempo 24 小时。
+- 未安装 metrics-server 和 node-exporter，节点与 Pod 的资源用量没有采集；Prometheus 只抓自身、otel-collector 和 CoreDNS。
 - 无高可用、无备份；WSL 或 Windows 重启会让全部 Pod 重启。

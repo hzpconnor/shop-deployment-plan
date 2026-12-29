@@ -1,9 +1,9 @@
 # cloudflared：集群内独立 Cloudflare Tunnel（与宿主机承载 ssh.acrosswall.com 的 Tunnel 不同）
 # token 来自 Secret cloudflared-token（key: token），不进仓库。
-# 入口规则在 Cloudflare 面板配置，例如：
-#   shop.example.com -> http://nginx.ecom-platform.svc.cluster.local:80
-#   api.example.com  -> http://spring-cloud-gateway.ecom-platform.svc.cluster.local:8080
-#   auth.example.com -> http://keycloak.ecom-platform.svc.cluster.local:8080
+# 入口规则在 Cloudflare 面板配置（当前实际使用的主机名）：
+#   shop.xinxi.space -> http://nginx.ecom-platform.svc.cluster.local:80
+#   api.xinxi.space  -> http://spring-cloud-gateway.ecom-platform.svc.cluster.local:8080
+#   auth.xinxi.space -> http://keycloak.ecom-platform.svc.cluster.local:8080
 apiVersion: apps/v1
 kind: Deployment
 metadata:
