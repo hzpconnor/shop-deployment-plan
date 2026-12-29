@@ -38,7 +38,7 @@
 | --- | --- | --- |
 | Spring Cloud Gateway | 1 | API 网关；本阶段用 nginx 占位（见《物理服务器配置》第 4.3 节） |
 | Keycloak | 1 | 身份认证与授权 |
-| cloudflared | 1 | 连接 Cloudflare Tunnel；本阶段使用独立 Tunnel 部署（见《物理服务器配置》第 4.3 节）；单 Pod，4 条连接中 3 条已注册（见《物理服务器配置》第 5.3 节） |
+| cloudflared | 1 | 连接 Cloudflare Tunnel；本阶段使用独立 Tunnel 部署（见《物理服务器配置》第 4.3 节）；单 Pod，4 条连接均已注册（见《物理服务器配置》第 5.3 节） |
 | nginx | 1 | 前端静态站点入口；反向代理 SeaweedFS，处理 History 路由的 SPA fallback |
 | Kafka | 1 | KRaft 单节点，主题副本因子设为 1 |
 | Redis | 1 | 单主节点，无副本；承载购物车数据；开启 AOF + RDB 持久化；maxmemory-policy 设为 noeviction |
@@ -112,7 +112,7 @@
 - api.example.com 可通过 Tunnel 暴露 Spring Cloud Gateway；auth.example.com 可通过 Tunnel 暴露 Keycloak。管理控制台应限制访问。（功能验证环境实际使用 `api.xinxi.space`、`auth.xinxi.space`。）
 - 商城 BFF（前端聚合层）由业务团队负责，按单实例部署，为店铺前端提供聚合接口；对外暴露方式（经 Spring Cloud Gateway 转发或使用独立域名）需在详细设计中明确，Pod 重启或维护会造成前端请求中断。
 - 后台 BFF 由业务团队负责，按单实例部署，为管理控制台提供聚合接口；对外暴露方式需在详细设计中明确，并与管理控制台一样限制访问。
-- 单个 cloudflared Pod 连接 Tunnel，无 Pod 级冗余；cloudflared 默认建立 4 条连接，当前 3 条已注册（见《物理服务器配置》第 5.3 节）；Kubernetes Service 再将流量转发到后端应用 Pod。
+- 单个 cloudflared Pod 连接 Tunnel，无 Pod 级冗余；cloudflared 默认建立 4 条连接，当前 4 条均已注册（见《物理服务器配置》第 5.3 节）；Kubernetes Service 再将流量转发到后端应用 Pod。
 - 静态文件存放在 SeaweedFS。SeaweedFS 提供对象存储和对象访问能力；nginx 反向代理 SeaweedFS 并补充 SPA fallback。生产环境还应明确对象读取权限、缓存策略、Content-Type、CORS 和错误处理。
 - 商品图片存放在 SeaweedFS 的独立桶中，与前端静态文件分开；对象名带内容哈希，图片更新后 URL 随之变化，图片的 key、尺寸和排序保存在 Product 的逻辑数据库（PostgreSQL B）。图片由管理控制台经后台 BFF、Product Service 上传，后端校验类型（jpg / png / webp）和大小上限、去除 EXIF，并生成缩略图、列表图和原图，不使用预签名直传。浏览器通过 shop.example.com 的同源路径（如 /media/...）访问（功能验证环境为 `shop.xinxi.space`），由 nginx 转发到图片桶；该路径不做 SPA fallback，图片不存在时返回 404，源站设置长缓存（如一年，immutable）。前端静态桶和图片桶配置仅 s3:GetObject 的匿名读策略供 nginx 读取，写入由后端服务凭据完成；SeaweedFS 不对公网暴露。
 - 全部业务与中间件 Pod 运行在 1 台工作节点（acrosswall）上，节点故障时所有组件同时中断。
