@@ -1,4 +1,4 @@
-# k8s/ecom：acrosswall 功能验证环境
+# others/k8s/ecom：acrosswall 功能验证环境
 
 平台应用与中间件 13 个 Pod（命名空间 `ecom-platform`）+ PostgreSQL 4 个 Pod（命名空间 `ecom-db`），全部运行在 acrosswall 节点（工作节点 connor）。
 
@@ -74,7 +74,7 @@ Spring Cloud Gateway 的业务镜像尚未构建，公共仓库也没有可用�
 
 ```bash
 # 本地：复制清单到 ECS
-scp -r k8s/ecom ecs-user:~/k8s/
+scp -r others/k8s/ecom ecs-user:~/k8s/
 
 # ECS：命名空间和 Secret
 bash ~/k8s/ecom/bootstrap-secrets.sh
@@ -131,7 +131,7 @@ Cloudflare 控制台 → Zero Trust → 网络（Networks）→ 隧道（Tunnels
 `site/index.html` 是一个无后端的单页应用：首页、商品详情（`/products/1`）、购物车（`/cart`），商品图片在 `site/img/`。它用来验证 nginx 的静态文件代理、SPA fallback 和 `/media/` 图片路径。
 
 ```bash
-scp -r k8s/ecom/site ecs-user:~/k8s/ecom/
+scp -r others/k8s/ecom/site ecs-user:~/k8s/ecom/
 ssh ecs-user 'bash ~/k8s/ecom/site/upload.sh'
 ```
 
